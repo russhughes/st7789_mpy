@@ -1,15 +1,14 @@
 # Example Programs
 
-All of the example programs requrire a `tft_config.py` module to confiure the display. Some examples
-also require a `tft_buttons.py` module to configure buttons.  See the config directory for example
-configuration modules for various devices and displays.
+Examples that import `tft_config` need a configuration for your display.
+Some also import `tft_buttons`. Copy the files for your board to the device
+filesystem. See the [configuration index](configs/README.md).
 
-***Special Note for ESP32 devices:***
-
-    To use SPI baudrates above 26.6MHz you must use my firmware or modify the micropython
-    source code to increase the SPI baudrate limit by adding SPI_DEVICE_NO_DUMMY to the
-    .flag member of the spi_device_interface_config_t struct in the machine_hw_spi_init_internal.c
-    file.  Not doing so will cause the ESP32 to crash if you use a baudrate that is too high.
+On a classic ESP32, the SPI clock limit depends on the pins and how the
+peripheral routes them. The T-Display ESP32 and Adafruit 320×172 configs
+request 26 MHz with their configured pins. MicroPython and ESP-IDF round
+that request to about 26.67 MHz. Other chips and pin assignments can have
+different limits.
 
 
 ## bitarray.py
