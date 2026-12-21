@@ -34,6 +34,7 @@
 #include <string.h>
 #include "py/obj.h"
 #include "py/objstr.h"
+#include "py/objtuple.h"
 #include "py/objmodule.h"
 #include "py/runtime.h"
 #include "py/builtin.h"
@@ -572,12 +573,12 @@ static mp_obj_t st7789_ST7789_draw(size_t n_args, const mp_obj_t *args) {
     }
 
     mp_obj_dict_t *dict = MP_OBJ_TO_PTR(hershey->globals);
-    mp_obj_t *index_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_INDEX));
+    mp_obj_t index_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_INDEX));
     mp_buffer_info_t index_bufinfo;
     mp_get_buffer_raise(index_data_buff, &index_bufinfo, MP_BUFFER_READ);
     uint8_t *index = index_bufinfo.buf;
 
-    mp_obj_t *font_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_FONT));
+    mp_obj_t font_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_FONT));
     mp_buffer_info_t font_bufinfo;
     mp_get_buffer_raise(font_data_buff, &font_bufinfo, MP_BUFFER_READ);
     int8_t *font = font_bufinfo.buf;
@@ -661,12 +662,12 @@ static mp_obj_t st7789_ST7789_draw_len(size_t n_args, const mp_obj_t *args) {
     }
 
     mp_obj_dict_t *dict = MP_OBJ_TO_PTR(hershey->globals);
-    mp_obj_t *index_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_INDEX));
+    mp_obj_t index_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_INDEX));
     mp_buffer_info_t index_bufinfo;
     mp_get_buffer_raise(index_data_buff, &index_bufinfo, MP_BUFFER_READ);
     uint8_t *index = index_bufinfo.buf;
 
-    mp_obj_t *font_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_FONT));
+    mp_obj_t font_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_FONT));
     mp_buffer_info_t font_bufinfo;
     mp_get_buffer_raise(font_data_buff, &font_bufinfo, MP_BUFFER_READ);
     int8_t *font = font_bufinfo.buf;
@@ -782,6 +783,9 @@ static mp_obj_t st7789_ST7789_write(size_t n_args, const mp_obj_t *args) {
     uint16_t *background_data = NULL;
 
     if (n_args > 7) {
+        if (!mp_obj_is_tuple_compatible(args[7])) {
+            mp_raise_TypeError(MP_ERROR_TEXT("background must be a tuple"));
+        }
         mp_obj_tuple_get(args[7], &tuple_len, &tuple_data);
         if (tuple_len > 2) {
             mp_get_buffer_raise(tuple_data[0], &background_bufinfo, MP_BUFFER_READ);
@@ -932,7 +936,7 @@ static mp_obj_t st7789_ST7789_bitmap(size_t n_args, const mp_obj_t *args) {
     const uint16_t width = mp_obj_get_int(mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_WIDTH)));
     uint16_t bitmaps = 0;
     const uint8_t bpp = mp_obj_get_int(mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_BPP)));
-    mp_obj_t *palette_arg = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_PALETTE));
+    mp_obj_t palette_arg = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_PALETTE));
     mp_obj_t *palette = NULL;
     size_t palette_len = 0;
 
@@ -943,7 +947,7 @@ static mp_obj_t st7789_ST7789_bitmap(size_t n_args, const mp_obj_t *args) {
 
     mp_obj_get_array(palette_arg, &palette_len, &palette);
 
-    mp_obj_t *bitmap_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_BITMAP));
+    mp_obj_t bitmap_data_buff = mp_obj_dict_get(dict, MP_OBJ_NEW_QSTR(MP_QSTR_BITMAP));
     mp_buffer_info_t bufinfo;
 
     mp_get_buffer_raise(bitmap_data_buff, &bufinfo, MP_BUFFER_READ);
@@ -1097,10 +1101,10 @@ static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(st7789_ST7789_text_obj, 5, 7, st7789_
 static void set_rotation(st7789_ST7789_obj_t *self) {
     uint8_t madctl_value = self->color_order;
 
-    if (self->rotation > self->rotations_len) {
+    if (self->rotation >= self->rotations_len) {
         mp_raise_msg_varg(
             &mp_type_RuntimeError,
-            MP_ERROR_TEXT("Invalid rotation value %d > %d"), self->rotation, self->rotations_len);
+            MP_ERROR_TEXT("Invalid rotation value %d >= %d"), self->rotation, self->rotations_len);
     }
 
     st7789_rotation_t *rotations = self->rotations;
@@ -1143,7 +1147,10 @@ static void set_rotation(st7789_ST7789_obj_t *self) {
 
 static mp_obj_t st7789_ST7789_rotation(mp_obj_t self_in, mp_obj_t value) {
     st7789_ST7789_obj_t *self = MP_OBJ_TO_PTR(self_in);
-    mp_int_t rotation = mp_obj_get_int(value) % 4;
+    mp_int_t rotation = mp_obj_get_int(value) % self->rotations_len;
+    if (rotation < 0) {
+        rotation += self->rotations_len;
+    }
     self->rotation = rotation;
     set_rotation(self);
     return mp_const_none;
@@ -2468,12 +2475,18 @@ mp_obj_t st7789_ST7789_make_new(const mp_obj_type_t *type,
         size_t len;
         mp_obj_t *rotations_array = MP_OBJ_NULL;
         mp_obj_get_array(args[ARG_rotations].u_obj, &len, &rotations_array);
+        if (len == 0 || len > UINT8_MAX) {
+            mp_raise_ValueError(MP_ERROR_TEXT("rotations must contain 1 to 255 entries"));
+        }
         self->rotations_len = len;
         self->rotations = m_new(st7789_rotation_t, self->rotations_len);
         for (int i = 0; i < self->rotations_len; i++) {
             mp_obj_t *rotation_tuple = NULL;
             size_t rotation_tuple_len = 0;
 
+            if (!mp_obj_is_tuple_compatible(rotations_array[i])) {
+                mp_raise_TypeError(MP_ERROR_TEXT("rotation entry must be a tuple"));
+            }
             mp_obj_tuple_get(rotations_array[i], &rotation_tuple_len, &rotation_tuple);
             if (rotation_tuple_len != 5) {
                 mp_raise_ValueError(MP_ERROR_TEXT("rotations tuple must have 5 elements"));
@@ -2487,7 +2500,11 @@ mp_obj_t st7789_ST7789_make_new(const mp_obj_type_t *type,
         }
     }
 
-    self->rotation = args[ARG_rotation].u_int % self->rotations_len;
+    mp_int_t initial_rotation = args[ARG_rotation].u_int % self->rotations_len;
+    if (initial_rotation < 0) {
+        initial_rotation += self->rotations_len;
+    }
+    self->rotation = initial_rotation;
     self->custom_init = args[ARG_custom_init].u_obj;
     self->color_order = args[ARG_color_order].u_int;
     self->inversion = args[ARG_inversion].u_bool;
