@@ -349,16 +349,21 @@ of the screen.
       240x240 | [(0x00, 240, 240,  0,  0), (0x60, 240, 240,  0,  0), (0xc0, 240, 240,  0, 80), (0xa0, 240, 240, 80,  0)]
       135x240 | [(0x00, 135, 240, 52, 40), (0x60, 240, 135, 40, 53), (0xc0, 135, 240, 53, 40), (0xa0, 240, 135, 40, 52)]
       128x160 | [(0x00, 128, 160,  0,  0), (0x60, 160, 128,  0,  0), (0xc0, 128, 160,  0,  0), (0xa0, 160, 128,  0,  0)]
+      80x160  | [(0x00,  80, 160, 26,  1), (0x60, 160,  80,  1, 26), (0xc0,  80, 160, 26,  1), (0xa0, 160,  80,  1, 26)]
       128x128 | [(0x00, 128, 128,  2,  1), (0x60, 128, 128,  1,  2), (0xc0, 128, 128,  2,  3), (0xa0, 128, 128,  3,  2)]
-       other  | [(0x00, width, height, 0, 0)]
 
-      You may define as many rotations as you wish.
+      A custom table must contain 1 to 255 entries. Each entry must be a
+      tuple-compatible object with exactly five values: (madctl, width, height,
+      colstart, rowstart). An empty or oversized table raises `ValueError`; an
+      incompatible entry raises `TypeError`.
 
     - `rotation` sets the display rotation according to the orientation table.
 
-      The default orientation table defines four counter-clockwise rotations for 240x320, 240x240,
-      134x240, 128x160 and 128x128 displays with the LCD's ribbon cable at the bottom of the display.
-      The default rotation is Portrait (0 degrees).
+      The built-in tables define four counter-clockwise rotations for the sizes
+      listed above. The default rotation is Portrait (0 degrees). Rotation
+      values wrap by the table length, including negative values: with a
+      four-entry table, `-1` selects index 3. With a custom table, all of its
+      entries are available through the constructor and `rotation()` method.
 
       Index | Rotation
       ----- | --------
@@ -506,7 +511,8 @@ of the screen.
 
   Transparency can be emulated by providing a `background_tuple` containing
   (bitmap_buffer, width, height). This is the same format used by the jpg_decode
-  method. See examples/T-DISPLAY/clock/clock.py for an example.
+  method. The value must be tuple-compatible; an incompatible value raises
+  `TypeError`. See `examples/clock/clock.py` for an example.
 
   See the `README.md` in the `truetype/fonts` directory for example fonts.
   Returns the width of the string as printed in pixels. Accepts UTF8 encoded strings.
@@ -645,9 +651,10 @@ of the screen.
 
 - `rotation(r)`
 
-  Set the rotates the logical display in a counter-clockwise direction.
-  0-Portrait (0 degrees), 1-Landscape (90 degrees), 2-Inverse Portrait (180
-  degrees), 3-Inverse Landscape (270 degrees)
+  Rotate the logical display in a counter-clockwise direction. With a built-in
+  four-entry table: 0-Portrait (0 degrees), 1-Landscape (90 degrees),
+  2-Inverse Portrait (180 degrees), 3-Inverse Landscape (270 degrees).
+  Values wrap by the table length, so `rotation(-1)` selects the last entry.
 
 - `offset(x_start, y_start)` The memory in the ST7789 controller is configured
   for a 240x320 display. When using a smaller display like a 240x240 or

@@ -106,27 +106,6 @@ _BIT2: Final[int] = ...
 _BIT1: Final[int] = ...
 _BIT0: Final[int] = ...
 
-WIDTH_320: list[tuple[int, int, int, int]]
-"""
-Rotation tables (width, height, xstart, ystart)[rotation % 4]
-"""
-
-WIDTH_240: list[tuple[int, int, int, int]]
-"""
-Rotation tables (width, height, xstart, ystart)[rotation % 4]
-"""
-
-WIDTH_135: list[tuple[int, int, int, int]]
-"""
-Rotation tables (width, height, xstart, ystart)[rotation % 4]
-"""
-
-ROTATIONS: list[int]
-"""
-MADCTL ROTATIONS[rotation % 4]
-"""
-
-
 def color565(red: int, green: int = 0, blue: int = 0) -> int:
     """
     Convert red, green and blue values (0-255) into a 16-bit 565 encoding.
@@ -161,6 +140,9 @@ class ST7789:
         rotations sets the orientation table.
             The orientation table is a list of tuples for each rotation that
             defines the MADCTL register, width, height, start_x, and start_y values.
+            It must contain 1 to 255 entries, each with exactly five values.
+            An empty or oversized table raises ValueError; an incompatible
+            entry raises TypeError.
         color_order set the color order used by the driver st7789.RGB
             and st7789.BGR are supported.
         inversion Sets the display color inversion mode if True,
@@ -170,6 +152,8 @@ class ST7789:
             - 1-Landscape
             - 2-Inverted Portrait
             - 3-Inverted Landscape
+            Values wrap by the rotation table length. Negative values count
+            backward from the last entry.
         buffer_size If a buffer_size is not specified a dynamically allocated
             buffer is created and freed as needed. If a buffer_size is specified
             it must be large enough to contain the largest bitmap, font character
@@ -208,7 +192,8 @@ class ST7789:
         """
         Set display rotation.
         Args:
-            rotation (int):
+            rotation (int): Values wrap by the table length; -1 selects the
+                last entry. With the built-in four-entry table:
                 - 0-Portrait
                 - 1-Landscape
                 - 2-Inverted Portrait
@@ -361,8 +346,9 @@ class ST7789:
             bg (int): background color, optional, defaults to BLACK
             background_tuple: Transparency can be emulated by providing a
                 background_tuple containing (bitmap_buffer, width, height).
+                It must be tuple-compatible or TypeError is raised.
                 This is the same format used by the jpg_decode method.
-                See examples/T-DISPLAY/clock/clock.py for an example.
+                See examples/clock/clock.py for an example.
             fill_flag:
         """
 
