@@ -72,27 +72,12 @@ for rotation 2 use offset(0, 0)
 for rotation 3 use offset(0, 0)
 ```
 
-## Pre-compiled firmware files
+## Prebuilt firmware
 
-The firmware directory contains pre-compiled firmware for various devices with
-the st7789 C driver and frozen python font files. See the README.md file in the
-fonts folder for more information on the font files.
-
-MicroPython MicroPython v1.20.0 compiled with ESP IDF v4.4.4 using CMake
-
-Directory             | File         | Device
---------------------- | ------------ | ----------------------------------
-GENERIC-7789          | firmware.bin | Generic ESP32 devices
-GENERIC_SPIRAM-7789   | firmware.bin | Generic ESP32 devices with SPI Ram
-GENERIC_C3            | firmware.bin | Generic ESP32-C3 devices
-LOLIN_S2_MINI         | firmware.bin | Wemos S2 mini
-PYBV11                | firmware.dfu | Pyboard v1.1 (No PNG)
-RP2                   | firmware.uf2 | Raspberry Pi Pico RP2040
-RP2W                  | firmware.uf2 | Raspberry Pi PicoW RP2040
-T-DISPLAY             | firmware.bin | LILYGO® TTGO T-Display
-T-Watch-2020          | firmware.bin | LILYGO® T-Watch 2020
-WIO_TERMINAL          | firmware.bin | Seeed Wio Terminal
-
+The prebuilt images include the native `st7789` driver and frozen Python
+modules. They use MicroPython v1.29.0 and, for ESP builds, ESP-IDF v5.5.2.
+See the [firmware guide](firmware/README.md) for the 20 targets, download
+links, flashing instructions, and frozen module details.
 
 ## Additional Modules
 
@@ -139,152 +124,87 @@ pyboard1.1, and Raspberry Pi Pico devices.
 </p>
 
 
-# Setup MicroPython Build Environment in Ubuntu 20.04.2
+## Build from source
 
-See the MicroPython
-[README.md](https://github.com/micropython/micropython/blob/master/ports/esp32/README.md#setting-up-esp-idf-and-the-build-environment)
-if you run into any build issues not directly related to the st7789 driver. The
-recommended MicroPython build instructions may have changed.
+Use MicroPython's build tools and include this driver as an external C
+module. The commands below assume that the MicroPython and ST7789
+repositories are in separate directories. Before changing directories,
+run `export ST7789_DIR="$PWD"` from the root of this repository.
 
-Update and upgrade Ubuntu using apt-get if you are using a new install of
-Ubuntu or the Windows Subsystem for Linux.
+### ESP32
 
-```bash
-sudo apt-get -y update
-sudo apt-get -y upgrade
-```
+Install the host dependencies and set up ESP-IDF v5.5.2 for your chip
+according to the [MicroPython ESP32 port instructions](https://github.com/micropython/micropython/blob/v1.29.0/ports/esp32/README.md#setting-up-esp-idf-and-the-build-environment).
+Source the ESP-IDF `export.sh` in the build shell.
 
-Use apt-get to install the required build tools.
+From the MicroPython v1.29.0 checkout, run:
 
-```bash
-sudo apt-get -y install build-essential libffi-dev git pkg-config cmake virtualenv python3-pip python3-virtualenv
-```
-
-### Install a compatible esp-idf SDK
-
-The MicroPython README.md states: "The ESP-IDF changes quickly, and MicroPython
-only supports certain versions. Currently, MicroPython supports v4.0.2, v4.1.1,
-and v4.2 although other IDF v4 versions may also work."  I have had good luck
-using IDF v4.4
-
-Clone the esp-idf SDK repo -- this usually takes several minutes.
-
-```bash
-git clone -b v4.4 --recursive https://github.com/espressif/esp-idf.git
-cd esp-idf/
-git pull
-```
-
-If you already have a copy of the IDF, you can checkout a version compatible
-with MicroPython and update the submodules using:
-
-```bash
-$ cd esp-idf
-$ git checkout v4.4
-$ git submodule update --init --recursive
-```
-
-Install the esp-idf SDK.
-
-```bash
-./install.sh
-```
-
-Source the esp-idf export.sh script to set the required environment variables.
-You must source the file and not run it using ./export.sh. You will need to
-source this file before compiling MicroPython.
-
-```bash
-source export.sh
-cd ..
-```
-
-Clone the MicroPython repo.
-
-```bash
-git clone https://github.com/micropython/micropython.git
-```
-
-Clone the st7789 driver repo.
-
-```bash
-git clone https://github.com/russhughes/st7789_mpy.git
-```
-
-Update the git submodules and compile the MicroPython cross-compiler
-
-```bash
-cd micropython/
-git submodule update --init
-cd mpy-cross/
-make
-cd ..
+```sh
+make -C mpy-cross
 cd ports/esp32
+make BOARD=ESP32_GENERIC submodules
+make BOARD=ESP32_GENERIC USER_C_MODULES="$ST7789_DIR/micropython.cmake"
 ```
 
-Copy any .py files you want to include in the firmware as frozen python modules
-to the modules subdirectory in ports/esp32. Be aware there is a limit to the
-flash space available. You will know you have exceeded this limit if you
-receive an error message saying the code won't fit in the partition or if your
-firmware continuously reboots with an error.
+The combined image is `build-ESP32_GENERIC/firmware.bin`. Use the same
+`BOARD` value for both Make commands when targeting a different board.
 
-For example:
+### Raspberry Pi Pico
 
-```bash
-cp ../../../st7789_mpy/fonts/bitmap/vga1_16x16.py modules
-cp ../../../st7789_mpy/fonts/truetype/NotoSans_32.py modules
-cp ../../../st7789_mpy/fonts/vector/scripts.py modules
+Install the dependencies listed in the
+[MicroPython RP2 port instructions](https://github.com/micropython/micropython/blob/v1.29.0/ports/rp2/README.md#building).
+From the MicroPython v1.29.0 checkout, run:
+
+```sh
+make -C mpy-cross
+cd ports/rp2
+make BOARD=RPI_PICO submodules
+make BOARD=RPI_PICO USER_C_MODULES="$ST7789_DIR/micropython.cmake"
 ```
 
-Build the MicroPython firmware with the driver and frozen .py files in the
-modules directory. If you did not add any .py files to the modules directory,
-you can leave out the FROZEN_MANIFEST and FROZEN_MPY_DIR settings.
+The image is `build-RPI_PICO/firmware.uf2`. For a Pico W, use
+`BOARD=RPI_PICO_W` in both Make commands.
 
-```bash
-make USER_C_MODULES=../../../../st7789_mpy/st7789/micropython.cmake FROZEN_MANIFEST="" FROZEN_MPY_DIR=$UPYDIR/modules
+### Other ports
+
+Follow the build instructions for the
+[STM32 port](https://github.com/micropython/micropython/blob/v1.29.0/ports/stm32/README.md)
+or [SAMD port](https://github.com/micropython/micropython/blob/v1.29.0/ports/samd/README.md).
+For these Make based builds, pass `USER_C_MODULES="$ST7789_DIR"` so
+MicroPython can discover `st7789/micropython.mk`. The
+[external C modules guide](https://docs.micropython.org/en/v1.29.0/develop/cmodules.html)
+explains the two forms of `USER_C_MODULES`.
+
+### Customize frozen Python modules
+
+The [example manifest](manifest.py) includes the port's default frozen
+modules and freezes all 40 Python files in `modules/`. To use it, add
+`FROZEN_MANIFEST="$ST7789_DIR/manifest.py"` to the Make build command.
+For example, from `ports/esp32` after building `mpy-cross` and setting up
+the board's submodules:
+
+```sh
+make BOARD=ESP32_GENERIC USER_C_MODULES="$ST7789_DIR/micropython.cmake" \
+    FROZEN_MANIFEST="$ST7789_DIR/manifest.py"
 ```
 
-Erase and flash the firmware to your device. Set PORT= to the ESP32's usb
-serial port. I could not get the USB serial port to work under the Windows
-Subsystem (WSL2) for Linux. If you have the same issue, you can copy the
-firmware.bin file and use the Windows esptool.py to flash your device.
+If your board provides its own default manifest, keep its modules by
+changing the `include()` to that manifest. For example, Pico W uses
+`include("$(PORT_DIR)/boards/RPI_PICO_W/manifest.py")`.
 
-```bash
-make USER_C_MODULES=../../../../st7789_mpy/st7789/micropython.cmake PORT=/dev/ttyUSB0 erase
-make USER_C_MODULES=../../../../st7789_mpy/st7789/micropython.cmake PORT=/dev/ttyUSB0 deploy
+To include only the fonts used by `hello.py` and `tiny_hello.py`, replace
+`freeze("modules")` with the following line. File paths are relative to
+the `modules/` directory beside `manifest.py`.
+
+```python
+freeze("modules", ("vga2_bold_16x32.py", "vga1_8x8.py"))
 ```
 
-The firmware.bin file will be in the build-GENERIC directory. To flash using
-the python esptool.py utility. Use pip3 to install the esptool if it's not
-already installed.
-
-```bash
-pip3 install esptool
-```
-
-Set PORT= to the ESP32's USB serial port
-
-```bash
-esptool.py --port COM3 erase_flash
-esptool.py --chip esp32 --port COM3 write_flash -z 0x1000 firmware.bin
-```
-## CMake building instructions for MicroPython 1.14 and later
-
-for ESP32:
-
-    $ cd micropython/ports/esp32
-
-And then compile the module with specified USER_C_MODULES dir.
-
-    $ make USER_C_MODULES=../../../../st7789_mpy/st7789/micropython.cmake
-
-for Raspberry Pi PICO:
-
-    $ cd micropython/ports/rp2
-
-And then compile the module with specified USER_C_MODULES dir.
-
-    $ make USER_C_MODULES=../../../st7789_mpy/st7789/micropython.cmake
+Select fewer modules if the build exceeds your board's firmware space.
+For example, the prebuilt Wio Terminal image uses a
+[14-module selection](firmware/README.md#frozen-python-modules). Python
+modules omitted from the manifest can be copied to the device filesystem.
+See the [MicroPython manifest guide](https://docs.micropython.org/en/v1.29.0/reference/manifest.html).
 
 ## Working examples
 
@@ -293,22 +213,17 @@ Pico. You have to provide an `SPI` object and the pin to use for the `dc' input
 of the screen.
 
 
-    # ESP32 Example
-    # To use baudrates above 26.6MHz you must use my firmware or modify the micropython
-    # source code to increase the SPI baudrate limit by adding SPI_DEVICE_NO_DUMMY to the
-    # .flag member of the spi_device_interface_config_t struct in the machine_hw_spi_init_internal.c
-    # file.  Not doing so will cause the ESP32 to crash if you use a baudrate that is too high.
-
+    # Classic ESP32 example with SPI pins 18 and 23
     import machine
     import st7789
-    spi = machine.SPI(2, baudrate=40000000, polarity=1, sck=machine.Pin(18), mosi=machine.Pin(23))
+    spi = machine.SPI(2, baudrate=26_000_000, polarity=1, sck=machine.Pin(18), mosi=machine.Pin(23))
     display = st7789.ST7789(spi, 240, 240, reset=machine.Pin(4, machine.Pin.OUT), dc=machine.Pin(2, machine.Pin.OUT))
     display.init()
 
 
 ## Methods
 
-- `st7789.ST7789(spi, width, height, dc, reset, cs, backlight, rotations, rotation, custom_init, color_order, inversion, options, buffer_size)`
+- `st7789.ST7789(spi, width, height, *, dc, reset, cs, backlight, rotations, rotation, custom_init, color_order, inversion, options, buffer_size)`
 
     ### Required positional arguments:
     - `spi` spi device
@@ -355,7 +270,8 @@ of the screen.
       A custom table must contain 1 to 255 entries. Each entry must be a
       tuple-compatible object with exactly five values: (madctl, width, height,
       colstart, rowstart). An empty or oversized table raises `ValueError`; an
-      incompatible entry raises `TypeError`.
+      entry of the wrong length raises `ValueError`. An entry that is not
+      tuple-compatible raises `TypeError`.
 
     - `rotation` sets the display rotation according to the orientation table.
 
