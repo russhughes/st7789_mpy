@@ -124,9 +124,9 @@ class ST7789:
     """
     ST7789 driver class
     """
-    def __init__(self, spi, width, height, dc=None, reset=None,
-                 cs=None, backlight=None, rotations=None, rotation=0, color_order=None,
-                 inversion=None, options=None, buffer_size=None):
+    def __init__(self, spi, width, height, *, dc, reset=None, cs=None,
+                 backlight=None, rotations=None, rotation=0, custom_init=None,
+                 color_order=ST7789_MADCTL_RGB, inversion=True, options=0, buffer_size=0):
         """
         Initialize display.
         Args:
@@ -141,8 +141,10 @@ class ST7789:
             The orientation table is a list of tuples for each rotation that
             defines the MADCTL register, width, height, start_x, and start_y values.
             It must contain 1 to 255 entries, each with exactly five values.
-            An empty or oversized table raises ValueError; an incompatible
-            entry raises TypeError.
+            An empty or oversized table or an entry of the wrong length
+            raises ValueError. An entry that is not tuple-compatible raises
+            TypeError.
+        custom_init: Optional display commands for init().
         color_order set the color order used by the driver st7789.RGB
             and st7789.BGR are supported.
         inversion Sets the display color inversion mode if True,
