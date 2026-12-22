@@ -1,5 +1,7 @@
 # TinyLander
 
+![TinyLander mid-flight on 135 × 240, 240 × 240, and 320 × 240 displays](tinylander.png)
+
 A color vector landing game for MicroPython and small ST7789 displays.
 
 Watch the demo flights or press and release any button to start. A 3, 2, 1
