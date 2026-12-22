@@ -459,7 +459,7 @@ of the screen.
 
   Returns the string's width in pixels if drawn with the specified font.
 
-- `jpg(jpg, x, y [, method])`
+- `jpg(jpg, x, y[, method], *, detailed_errors=True)`
 
   Draw a `jpg` on the display with the given `x` and `y` coordinates as the
   upper left corner of the image. `jpg` may be a string containing a filename
@@ -472,15 +472,22 @@ of the screen.
   will draw the image one piece at a time using the Minimum Coded Unit (MCU, typically
   a multiple of 8x8) of the image. The default method is `FAST`.
 
-- `jpg_decode(jpg_filename [, x, y, width, height])`
+  If the JPEG decoder fails, `jpg()` raises `RuntimeError` with the stage,
+  reason, and decoder result code. For example, `jpg prepare failed.
+  Unsupported JPEG format (JDR_FMT3), code 8.` Pass `detailed_errors=False`
+  to keep the exact original messages, `jpg prepare failed.` and
+  `jpg decompress failed.`
+
+- `jpg_decode(jpg_filename[, x, y, width, height], *, detailed_errors=True)`
 
   Decode a jpg file and return it or a portion of it as a tuple composed of
   (buffer, width, height). The buffer is a color565 blit_buffer compatible byte
   array. The buffer will require width * height * 2 bytes of memory.
 
   If the optional x, y, width, and height parameters are given, the buffer will
-  only contain the specified area of the image. See examples/T-DISPLAY/clock/clock.py
-  examples/T-DISPLAY/toasters_jpg/toasters_jpg.py for examples.
+  only contain the specified area of the image. `detailed_errors` works the
+  same way as in `jpg()`. See the [clock](examples/clock/clock.py) and
+  [toasters](examples/toasters_jpg/toasters_jpg.py) examples.
 
 - `png(png_filename, x, y [, mask])`
 

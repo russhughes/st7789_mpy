@@ -1633,15 +1633,66 @@ static int out_slow(                                    // 1:Ok, 0:Aborted
     return 1;     // Continue to decompress
 }
 
+static const char *jpeg_result_description(JRESULT result) {
+    switch (result) {
+        case JDR_INTR:
+            return "Interrupted by the output callback (JDR_INTR)";
+        case JDR_INP:
+            return "Could not read the JPEG or the input ended early (JDR_INP)";
+        case JDR_MEM1:
+            return "JPEG decoder work pool too small (JDR_MEM1)";
+        case JDR_MEM2:
+            return "JPEG segment exceeds the decoder input buffer (JDR_MEM2)";
+        case JDR_PAR:
+            return "Invalid JPEG decoder parameter (JDR_PAR)";
+        case JDR_FMT1:
+            return "Invalid or damaged JPEG data (JDR_FMT1)";
+        case JDR_FMT2:
+            return "Unsupported JPEG feature (JDR_FMT2)";
+        case JDR_FMT3:
+            return "Unsupported JPEG format (JDR_FMT3)";
+        default:
+            return "Unknown JPEG decoder result";
+    }
+}
+
+static bool jpeg_detailed_errors(mp_map_t *kw_args) {
+    static const mp_arg_t allowed_args[] = {
+        {MP_QSTR_detailed_errors, MP_ARG_BOOL | MP_ARG_KW_ONLY, {.u_bool = true}},
+    };
+    mp_arg_val_t parsed;
+    mp_arg_parse_all(0, NULL, kw_args, MP_ARRAY_SIZE(allowed_args), allowed_args, &parsed);
+    return parsed.u_bool;
+}
+
+static MP_NORETURN void raise_jpeg_error(bool detailed_errors, bool preparing, JRESULT result) {
+    if (!detailed_errors) {
+        if (preparing) {
+            mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg prepare failed."));
+        }
+        mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg decompress failed."));
+    }
+    if (preparing) {
+        mp_raise_msg_varg(&mp_type_RuntimeError,
+            MP_ERROR_TEXT("jpg prepare failed. %s, code %d."),
+            jpeg_result_description(result), (int)result);
+    }
+    mp_raise_msg_varg(&mp_type_RuntimeError,
+        MP_ERROR_TEXT("jpg decompress failed. %s, code %d."),
+        jpeg_result_description(result), (int)result);
+}
+
 //
 // Draw jpg from a file at x, y using a fast mode or slow mode
 //
 
-static mp_obj_t st7789_ST7789_jpg(size_t n_args, const mp_obj_t *args) {
+static mp_obj_t st7789_ST7789_jpg(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args) {
+    mp_arg_check_num(n_args, kw_args->used, 4, 5, true);
+    bool detailed_errors = jpeg_detailed_errors(kw_args);
     st7789_ST7789_obj_t *self = MP_OBJ_TO_PTR(args[0]);
     static unsigned int (*input_func)(JDEC *, uint8_t *, unsigned int) = NULL;
     mp_buffer_info_t bufinfo;
-    IODEV devid;
+    IODEV devid = {0};
 
     if (mp_obj_is_type(args[1], &mp_type_bytes)) {
         mp_get_buffer_raise(args[1], &bufinfo, MP_BUFFER_READ);
@@ -1716,7 +1767,7 @@ static mp_obj_t st7789_ST7789_jpg(size_t n_args, const mp_obj_t *args) {
                     CS_HIGH();
                 }
             } else {
-                mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg decompress failed."));
+                raise_jpeg_error(detailed_errors, false, res);
             }
             if (self->buffer_size == 0) {
                 m_free(self->i2c_buffer);           // Discard frame buffer
@@ -1724,7 +1775,7 @@ static mp_obj_t st7789_ST7789_jpg(size_t n_args, const mp_obj_t *args) {
             }
             devid.fbuf = MP_OBJ_NULL;
         } else {
-            mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg prepare failed."));
+            raise_jpeg_error(detailed_errors, true, res);
         }
 
         if (self->fp) {
@@ -1735,7 +1786,7 @@ static mp_obj_t st7789_ST7789_jpg(size_t n_args, const mp_obj_t *args) {
     m_free(self->work);     // Discard work area
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(st7789_ST7789_jpg_obj, 4, 5, st7789_ST7789_jpg);
+static MP_DEFINE_CONST_FUN_OBJ_KW(st7789_ST7789_jpg_obj, 4, st7789_ST7789_jpg);
 
 //
 // output function for jpg_decode
@@ -1776,12 +1827,14 @@ static int out_crop(                    // 1:Ok, 0:Aborted
 // a blittable buffer, the width and height of the buffer.
 //
 
-static mp_obj_t st7789_ST7789_jpg_decode(size_t n_args, const mp_obj_t *args) {
+static mp_obj_t st7789_ST7789_jpg_decode(size_t n_args, const mp_obj_t *args, mp_map_t *kw_args) {
+    mp_arg_check_num(n_args, kw_args->used, 2, 6, true);
+    bool detailed_errors = jpeg_detailed_errors(kw_args);
     st7789_ST7789_obj_t *self = MP_OBJ_TO_PTR(args[0]);
 
     static unsigned int (*input_func)(JDEC *, uint8_t *, unsigned int) = NULL;
     mp_buffer_info_t bufinfo;
-    IODEV devid;
+    IODEV devid = {0};
 
     if (mp_obj_is_type(args[1], &mp_type_bytes)) {
         mp_get_buffer_raise(args[1], &bufinfo, MP_BUFFER_READ);
@@ -1843,11 +1896,11 @@ static mp_obj_t st7789_ST7789_jpg_decode(size_t n_args, const mp_obj_t *args) {
                 devid.self = self;
                 res = jd_decomp(&jdec, out_crop, 0);    // Start to decompress with 1/1 scaling
                 if (res != JDR_OK) {
-                    mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg decompress failed."));
+                    raise_jpeg_error(detailed_errors, false, res);
                 }
 
             } else {
-                mp_raise_msg(&mp_type_RuntimeError, MP_ERROR_TEXT("jpg prepare failed."));
+                raise_jpeg_error(detailed_errors, true, res);
             }
             if (self->fp) {
                 mp_close(self->fp);
@@ -1868,7 +1921,7 @@ static mp_obj_t st7789_ST7789_jpg_decode(size_t n_args, const mp_obj_t *args) {
     mp_raise_TypeError(MP_ERROR_TEXT("jpg_decode requires either 2 or 6 arguments"));
     return mp_const_none;
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(st7789_ST7789_jpg_decode_obj, 2, 6, st7789_ST7789_jpg_decode);
+static MP_DEFINE_CONST_FUN_OBJ_KW(st7789_ST7789_jpg_decode_obj, 2, st7789_ST7789_jpg_decode);
 
 //
 // PNG Routines using the pngle library from https://github.com/kikuchan/pngle

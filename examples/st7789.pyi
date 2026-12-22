@@ -32,7 +32,7 @@ This driver adds support for:
 - Drawing converted bitmaps
 """
 import ustruct as struct
-from typing import Final
+from typing import Final, overload
 
 
 # commands
@@ -411,7 +411,7 @@ class ST7789:
         Returns the width of the string in pixels if drawn with the specified font.
         """
 
-    def jpg(self, jpg_filename: str, x: int, y: int, method=None):
+    def jpg(self, jpg_filename: str | bytes, x: int, y: int, method=None, /, *, detailed_errors: bool = True) -> None:
         """
         Draw JPG file on the display at the given x and y coordinates as the
         upper left corner of the image. There memory required to decode and
@@ -421,9 +421,11 @@ class ST7789:
         larger than available memory can be drawn by passing SLOW for method.
         The SLOW method will draw the image a piece at a time using the Minimum
         Coded Unit (MCU, typically a multiple of 8x8) of the image.
+        Pass detailed_errors=False to keep the original RuntimeError messages.
         """
 
-    def jpg_decode(self, jpg_filename: str, x: int, y: int, width: int, height: int):
+    @overload
+    def jpg_decode(self, jpg_filename: str | bytes, /, *, detailed_errors: bool = True) -> tuple[bytearray, int, int]:
         """
         Decode a jpg file and return it or a portion of it as a tuple composed
         of (buffer, width, height). The buffer is a color565 blit_buffer
@@ -431,9 +433,12 @@ class ST7789:
 
         If the optional x, y, width and height parameters are given the buffer
         will only contain the specified area of the image.
-        See examples/T-DISPLAY/clock/clock.py
-        examples/T-DISPLAY/toasters_jpg/toasters_jpg.py for examples.
+        Pass detailed_errors=False to keep the original RuntimeError messages.
         """
+
+    @overload
+    def jpg_decode(self, jpg_filename: str | bytes, x: int, y: int, width: int, height: int, /,
+                   *, detailed_errors: bool = True) -> tuple[bytearray, int, int]: ...
 
     def polygon_center(self, polygon: list[tuple[int, int]]):
         """

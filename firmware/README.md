@@ -1,8 +1,8 @@
 # ST7789 firmware
 
-These 20 images were built locally with MicroPython v1.29.0, ESP-IDF v5.5.2
-for ESP targets, and the ST7789 driver from commit `42f7ced`. All images
-include the native `st7789` module.
+These 20 images were built locally with MicroPython v1.29.0 and ESP-IDF
+v5.5.2 for ESP targets. All images include the native `st7789` module with
+detailed JPEG errors in `jpg()` and `jpg_decode()`.
 
 ## Targets
 
